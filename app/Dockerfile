@@ -1,0 +1,10 @@
+FROM node:24-alpine
+ARG VERSION=v1
+ARG COLOR=royalblue
+ARG PAGO_ROTO=false
+ENV VERSION=$VERSION COLOR=$COLOR PAGO_ROTO=$PAGO_ROTO
+WORKDIR /app
+COPY server.js .
+USER node
+EXPOSE 3000
+CMD ["node", "server.js"]

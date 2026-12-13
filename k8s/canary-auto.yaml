@@ -1,0 +1,89 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: pagosim-auto
+spec:
+  selector:
+    app: pagosim-auto
+  ports:
+  - port: 80
+    targetPort: 3000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pagosim-auto-stable
+spec:
+  selector:
+    app: pagosim-auto
+  ports:
+  - port: 80
+    targetPort: 3000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pagosim-auto-canary
+spec:
+  selector:
+    app: pagosim-auto
+  ports:
+  - port: 80
+    targetPort: 3000
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: pago-ok
+spec:
+  metrics:
+  - name: pago
+    interval: 10s
+    consecutiveErrorLimit: 2
+    successCondition: 'result.estado == "aprobado"'
+    provider:
+      web:
+        url: http://pagosim-auto-canary.pagosim.svc.cluster.local/pago
+        timeoutSeconds: 5
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: pagosim-auto
+spec:
+  replicas: 5
+  selector:
+    matchLabels:
+      app: pagosim-auto
+  strategy:
+    canary:
+      stableService: pagosim-auto-stable
+      canaryService: pagosim-auto-canary
+      analysis:
+        startingStep: 1
+        templates:
+        - templateName: pago-ok
+      steps:
+      - setWeight: 20
+      - pause: {}
+      - setWeight: 40
+      - pause: {}
+      - setWeight: 60
+      - pause: {}
+      - setWeight: 80
+      - pause: {}
+      - setWeight: 100
+  template:
+    metadata:
+      labels:
+        app: pagosim-auto
+    spec:
+      containers:
+      - name: pagosim
+        image: pagosim:v1
+        ports:
+        - containerPort: 3000
+        readinessProbe:
+          httpGet: {path: /health, port: 3000}
+        livenessProbe:
+          httpGet: {path: /health, port: 3000}
